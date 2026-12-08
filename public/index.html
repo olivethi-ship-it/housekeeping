@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Tarefas da Casa</title>
-  <meta name="app-version" content="v1.4.1">
+  <meta name="app-version" content="v1.4.2">
   <meta name="author" content="© 2026 olivethi">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -340,6 +340,51 @@ textarea{width:100%;min-height:150px;border-radius:10px;border:1px solid var(--l
   border-radius: 99px;
   white-space: nowrap;
 }
+.day-people-times {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+  gap: 6px;
+  padding-block: 8px;
+  padding-inline: 14px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+.p-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-block: 4px;
+  padding-inline: 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-inline-size: 0;
+}
+.p-time-pill .dot {
+  inline-size: 9px;
+  block-size: 9px;
+  background: var(--dot, var(--muted));
+  box-shadow: 0 0 0 1px var(--line);
+}
+.p-time-pill b {
+  font-weight: 700;
+}
+.p-time-pill.is-done {
+  color: var(--ok);
+}
+.p-time-pill.is-empty {
+  opacity: 0.55;
+  color: var(--muted);
+}
+.p-time-pill .p-time-sub {
+  color: var(--muted);
+  font-weight: 500;
+}
 .silence-banner {
   background: #C0262F;
   color: #FFFFFF;
@@ -506,6 +551,7 @@ textarea{width:100%;min-height:150px;border-radius:10px;border:1px solid var(--l
     <div style="font-weight:700; font-size:0.95rem">🔗 Associar Tarefas às Pessoas</div>
     <p style="margin:0; color:var(--muted); font-size:0.85rem">Escolha quem faz cada tarefa em cada semana do ciclo de 4 semanas. A alteração vale na hora para todos os aparelhos.</p>
     <select id="admin-assign-day" aria-label="Dia da semana" onchange="assignDay = this.value; renderAssignInAdmin()"></select>
+    <div id="admin-assign-summary" class="day-people-times" style="border:1px solid var(--line); border-radius:10px; padding-inline:10px;"></div>
     <div id="admin-assign-list" style="display:grid; gap:8px; max-height:340px; overflow-y:auto"></div>
 
     <hr style="border:0; border-top:1px solid var(--line); margin:6px 0">
@@ -851,6 +897,23 @@ function tasksOn(d){
   });
   return out;
 }
+function dayTimeByPerson(d){
+  const map = {};
+  PEOPLE.forEach(p => { map[p] = { total: 0, done: 0, count: 0, doneCount: 0 }; });
+  tasksOn(d).forEach(t => {
+    const min = tempoOf(t.name);
+    t.who.forEach(p => {
+      if (!map[p]) map[p] = { total: 0, done: 0, count: 0, doneCount: 0 };
+      map[p].total += min;
+      map[p].count++;
+      if (isDone(p, d, t.name)) {
+        map[p].done += min;
+        map[p].doneCount++;
+      }
+    });
+  });
+  return map;
+}
 function indText(p, name){
   if (name === "Compras de frutas e legumes" || name === "Compras de mercado")
     return name + (p === "Renata" ? " (junto com o Thiago)" : " (junto com a Renata)");
@@ -1114,6 +1177,28 @@ function familyDay(d, opts){
     });
   });
   if (!list.length) S.ul.appendChild(el("li", "slot", "Sem tarefas neste dia"));
+  else {
+    const perPerson = dayTimeByPerson(d);
+    const strip = el("div", "day-people-times");
+    strip.setAttribute("role", "list");
+    strip.setAttribute("aria-label", "Tempo total por pessoa no dia");
+    PEOPLE.forEach(p => {
+      const s = perPerson[p] || { total: 0, done: 0, count: 0, doneCount: 0 };
+      const allDone = s.total > 0 && s.done === s.total;
+      const pill = el("span", "p-time-pill" + (allDone ? " is-done" : !s.total ? " is-empty" : ""));
+      pill.setAttribute("role", "listitem");
+      pill.title = p + ": " + fmtMin(s.done) + " feitos de " + fmtMin(s.total) + " no dia";
+      const dt = el("i", "dot"); dt.style.setProperty("--dot", dotVar(p));
+      pill.appendChild(dt);
+      pill.append((APELIDO[p] || p) + " ");
+      if (s.total > 0 && s.done > 0 && !allDone) {
+        pill.appendChild(el("span", "p-time-sub", fmtMin(s.done) + "/"));
+      }
+      pill.appendChild(el("b", null, fmtMin(s.total) + (allDone ? " ✓" : "")));
+      strip.appendChild(pill);
+    });
+    S.sec.insertBefore(strip, S.ul);
+  }
   const timeLabel = fmtMin(dayDoneMin) + " / " + fmtMin(dayTotalMin);
   S.cnt.textContent = !totalMarks ? "" : marks === totalMarks ? "Tudo feito (" + timeLabel + ") ✓" : marks + " de " + totalMarks + " (" + timeLabel + ")";
   if (totalMarks && marks === totalMarks) S.cnt.classList.add("full"); else if (S.ul.querySelector(".is-late")) S.cnt.classList.add("late");
@@ -1512,6 +1597,32 @@ function assignOptions(current) {
   return opts;
 }
 
+function renderAssignSummary(cicloAtual) {
+  const sumEl = document.getElementById("admin-assign-summary");
+  if (!sumEl) return;
+  const c = typeof cicloAtual === "number" ? cicloAtual : ((weekIdx(today) % 4) + 4) % 4;
+  const totals = {};
+  PEOPLE.forEach(p => { totals[p] = 0; });
+  ROWS.forEach(r => {
+    if (r[0] !== assignDay) return;
+    const code = r[3][c]; if (code === "—") return;
+    const who = (code === "Rê e Thi" ? ["Renata","Thiago"] : code === "Todos" ? PEOPLE.slice() : [CODE[code]]).filter(p => PEOPLE.includes(p));
+    const min = tempoOf(r[1]);
+    who.forEach(p => { totals[p] = (totals[p] || 0) + min; });
+  });
+  sumEl.innerHTML = "";
+  const lbl = el("span", null, "Sem. " + (c + 1) + ":");
+  lbl.style.cssText = "font-size:0.75rem;color:var(--muted);font-weight:700;align-self:center;margin-inline-end:2px;";
+  sumEl.appendChild(lbl);
+  PEOPLE.forEach(p => {
+    const tot = totals[p] || 0;
+    const pill = el("span", "p-time-pill" + (!tot ? " is-empty" : ""));
+    const dt = el("i", "dot"); dt.style.setProperty("--dot", dotVar(p));
+    pill.append(dt, (APELIDO[p] || p) + " ", el("b", null, fmtMin(tot)));
+    sumEl.appendChild(pill);
+  });
+}
+
 function renderAssignInAdmin() {
   const dayEl = document.getElementById("admin-assign-day");
   const listEl = document.getElementById("admin-assign-list");
@@ -1520,11 +1631,12 @@ function renderAssignInAdmin() {
   dayEl.innerHTML = DIAS.map(d => '<option value="' + d + '"' + (d === assignDay ? " selected" : "") + ">" + DIAS_LONGO[d] + "</option>").join("");
   listEl.innerHTML = "";
   const cicloAtual = ((weekIdx(today) % 4) + 4) % 4;
+  renderAssignSummary(cicloAtual);
 
   ROWS.forEach((r, idx) => {
     if (r[0] !== assignDay) return;
     const row = el("div", "assign-row");
-    row.append(el("div", "assign-name", r[1]), el("div", "assign-slot", r[2] === "-" ? "Ao longo do dia" : r[2]));
+    row.append(el("div", "assign-name", r[1]), el("div", "assign-slot", (r[2] === "-" ? "Ao longo do dia" : r[2]) + " · ⏱ " + fmtMin(tempoOf(r[1]))));
     const weeks = el("div", "assign-weeks");
     r[3].forEach((code, w) => {
       const lab = el("label", null, "Sem. " + (w + 1) + (w === cicloAtual ? " (atual)" : ""));
@@ -1536,6 +1648,7 @@ function renderAssignInAdmin() {
       sel.addEventListener("change", () => {
         ROWS[idx][3][w] = sel.value;
         syncCustomDataToFirebase();
+        renderAssignSummary(cicloAtual);
         render(false);
       });
       lab.appendChild(sel);
@@ -1837,7 +1950,8 @@ function renderDashboard(main) {
   let houseTotal = 0, houseDone = 0, houseLate = 0;
   
   const pStats = {};
-  PEOPLE.forEach(p => { pStats[p] = { total: 0, done: 0, late: 0 }; });
+  PEOPLE.forEach(p => { pStats[p] = { total: 0, done: 0, late: 0, totalMin: 0, doneMin: 0 }; });
+  const todayPerPerson = dayTimeByPerson(today);
   
   const slotStats = { "Manhã": { total: 0, done: 0 }, "Tarde": { total: 0, done: 0 }, "Noite": { total: 0, done: 0 }, "-": { total: 0, done: 0 } };
   const dayStats = WIN.map(d => ({ date: d, dia: diaOf(d), total: 0, done: 0, late: 0 }));
@@ -1845,9 +1959,11 @@ function renderDashboard(main) {
   WIN.forEach((d, dayIdx) => {
     const tasks = tasksOn(d);
     tasks.forEach(t => {
+      const min = tempoOf(t.name);
       t.who.forEach(p => {
         houseTotal++;
         pStats[p].total++;
+        pStats[p].totalMin += min;
         if (slotStats[t.quando]) slotStats[t.quando].total++;
         dayStats[dayIdx].total++;
 
@@ -1857,6 +1973,7 @@ function renderDashboard(main) {
         if (done) {
           houseDone++;
           pStats[p].done++;
+          pStats[p].doneMin += min;
           if (slotStats[t.quando]) slotStats[t.quando].done++;
           dayStats[dayIdx].done++;
         }
@@ -1917,7 +2034,11 @@ function renderDashboard(main) {
     const detail = el("div", "dash-stat-row");
     detail.innerHTML = '<span>' + s.done + ' de ' + s.total + ' feitas</span>' + (s.late ? '<span style="color:var(--late);font-weight:700">' + s.late + ' atrasada(s)</span>' : '<span style="color:var(--ok)">Em dia ✓</span>');
 
-    pCard.append(head, pb, detail);
+    const td = todayPerPerson[p] || { total: 0, done: 0 };
+    const timeRow = el("div", "dash-stat-row");
+    timeRow.innerHTML = '<span>⏱ Hoje: <b>' + fmtMin(td.total) + '</b>' + (td.done > 0 ? ' (' + fmtMin(td.done) + ')' : '') + '</span><span>Sem: <b>' + fmtMin(s.totalMin) + '</b></span>';
+
+    pCard.append(head, pb, detail, timeRow);
     grid.appendChild(pCard);
   });
   cardPeople.appendChild(grid);

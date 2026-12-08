@@ -2,8 +2,8 @@ Em execução por: ninguém
 
 # Retomada do Projeto — housekeeping
 
-## Estado atual (2026-11-06)
-- **Versão:** v1.4.0 em produção: https://casa-tarefas-ab1f5.web.app
+## Estado atual (2026-12-07)
+- **Versão:** v1.4.2 em produção: https://casa-tarefas-ab1f5.web.app
 - **Pasta oficial:** `C:\Users\thiag\housekeeping`. A pasta `homework` é antiga e não deve receber trabalho.
 - **Repositório:** https://github.com/olivethi-ship-it/housekeeping (público), branch `main`.
 - **Código:** `public/index.html` é o app inteiro. `tests/smoke.mjs` roda no predeploy e bloqueia o deploy se falhar.
@@ -21,6 +21,7 @@ Em execução por: ninguém
 - Não testado em aparelho real: o painel do Claude não roda service worker. Validar com Actions → Run workflow → "teste".
 
 - v1.4.1 (2026-11-09): silêncio noturno fixo das 22h às 7h, no push (`isQuietHour` em `scripts/late.mjs`) e no alerta do app aberto.
+- v1.4.2 (2026-12-07): exibição do total de tempo de cada pessoa no dia (`dayTimeByPerson`), com faixa de chips por morador em `familyDay` (aba Família e Consultar semanas → Todos), linha de tempo diário/semanal nos cards do Dashboard e resumo ao vivo por morador no Painel Admin (Associar Tarefas às Pessoas).
 
 ## Problema aberto (2026-11-09): push não chega
 - Só 1 aparelho tem inscrição push (`dev_zf0m`, Thiago, Android). Renata (`dev_2ak5`) e os demais nunca tocaram em "Ativar alertas".

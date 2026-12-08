@@ -74,5 +74,9 @@ if (existsSync(join(pub, "sw.js"))) {
 check(/const VAPID_PUBLIC = "[A-Za-z0-9_-]{80,}";/.test(all), "falta a chave pública VAPID");
 check(!/new Notification\(/.test(all), "new Notification() falha no Android; use registration.showNotification");
 
+// 9. Tempo total por pessoa no dia (Família, Dashboard e Admin)
+check(/function dayTimeByPerson\(/.test(all), "falta dayTimeByPerson para total de tempo por pessoa no dia");
+check(all.includes('"day-people-times"'), "falta a faixa day-people-times em familyDay");
+
 if (falhas.length) { console.error("FALHOU:\n- " + falhas.join("\n- ")); process.exit(1); }
 console.log("OK: smoke test passou");
